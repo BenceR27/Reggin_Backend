@@ -7,6 +7,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Session> Sessions => Set<Session>();
+    public DbSet<Car> Cars => Set<Car>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -16,6 +17,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(u => u.Email).HasMaxLength(255).IsRequired();
             e.Property(u => u.PasswordHash).HasMaxLength(100).IsRequired();
             e.Property(u => u.DisplayName).HasMaxLength(100).IsRequired();
+        });
+
+        modelBuilder.Entity<Car>(e =>
+        {
+            e.Property(c => c.ImageUrl).HasMaxLength(500).IsRequired();
+            e.Property(c => c.BadgeText).HasMaxLength(50);
+            e.Property(c => c.BadgeColor).HasMaxLength(20);
+            e.Property(c => c.Brand).HasMaxLength(100).IsRequired();
+            e.Property(c => c.Model).HasMaxLength(150).IsRequired();
+            e.Property(c => c.Fuel).HasMaxLength(30).IsRequired();
+            e.HasData(CarSeed.Cars);
         });
 
         modelBuilder.Entity<Session>(e =>
