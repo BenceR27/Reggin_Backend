@@ -1,3 +1,6 @@
+# Pick a database with a profile:
+#   docker compose --profile mysql up -d      (set Database__Provider=mysql in .env)
+#   docker compose --profile postgres up -d   (set Database__Provider=postgres in .env)
 services:
   api:
     build:
@@ -9,12 +12,20 @@ services:
       - .env
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      Database__Host: db
+      # The compose service is named after the provider, so it doubles as the host name.
+      Database__Host: ${Database__Provider:-mysql}
+      # Inside the compose network the databases use their default ports (empty = provider default).
+      Database__Port: ""
     depends_on:
-      db:
+      mysql:
         condition: service_healthy
+        required: false
+      postgres:
+        condition: service_healthy
+        required: false
 
-  db:
+  mysql:
+    profiles: ["mysql"]
     image: mysql:8.4
     environment:
       MYSQL_DATABASE: reggin
@@ -24,12 +35,30 @@ services:
     ports:
       - "3310:3306"
     volumes:
-      - db-data:/var/lib/mysql
+      - mysql-data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 5s
       timeout: 5s
       retries: 20
 
+  postgres:
+    profiles: ["postgres"]
+    image: postgres:17
+    environment:
+      POSTGRES_DB: reggin
+      POSTGRES_USER: reggin
+      POSTGRES_PASSWORD: ${Database__Password:?Set Database__Password in .env}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reggin -d reggin"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
-  db-data:
+  mysql-data:
+  postgres-data:

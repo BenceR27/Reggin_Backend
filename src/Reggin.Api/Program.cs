@@ -12,18 +12,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-// Host, port, name and user come from config; the password only from the environment (Database__Password).
-var db = builder.Configuration.GetSection("Database");
-var connectionString = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder
-{
-    Server = db["Host"] ?? throw new InvalidOperationException("Database__Host is not set"),
-    Port = uint.Parse(db["Port"] ?? "3306"),
-    Database = db["Name"] ?? "reggin",
-    UserID = db["User"] ?? "reggin",
-    Password = db["Password"] ?? throw new InvalidOperationException("Database__Password is not set"),
-}.ConnectionString;
-
-builder.Services.AddDbContext<AppDbContext>(options => options.UseMySQL(connectionString));
+builder.Services.AddDatabase(builder.Configuration);
 
 var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
     ?? throw new InvalidOperationException("Jwt section is not set");

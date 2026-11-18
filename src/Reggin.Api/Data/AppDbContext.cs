@@ -3,7 +3,8 @@ using Reggin.Api.Entities;
 
 namespace Reggin.Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+/// <summary>Shared model. Each database provider has its own subclass so it can keep its own migrations.</summary>
+public abstract class AppDbContext(DbContextOptions options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Session> Sessions => Set<Session>();
