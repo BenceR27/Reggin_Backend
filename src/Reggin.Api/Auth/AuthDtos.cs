@@ -9,8 +9,6 @@ public record RegisterRequest(
 
 public record LoginRequest([Required] string Email, [Required] string Password);
 
-public record RefreshRequest([Required] string RefreshToken);
-
-public record AuthResponse(string AccessToken, DateTime AccessTokenExpiresAt, string RefreshToken, DateTime RefreshTokenExpiresAt);
+public record AuthResponse(string AccessToken, DateTime AccessTokenExpiresAt);
 
 public record UserResponse(Guid Id, string Email, string DisplayName);

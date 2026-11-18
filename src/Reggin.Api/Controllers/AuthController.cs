@@ -10,8 +10,10 @@ namespace Reggin.Api.Controllers;
 
 [ApiController]
 [Route("auth")]
-public class AuthController(AppDbContext db, TokenService tokens) : ControllerBase
+public class AuthController(AppDbContext db, TokenService tokens, IWebHostEnvironment env) : ControllerBase
 {
+    private const string RefreshCookie = "reggin_refresh";
+
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request)
     {
@@ -40,34 +42,37 @@ public class AuthController(AppDbContext db, TokenService tokens) : ControllerBa
         return await IssueSession(user);
     }
 
-    /// <summary>Exchanges a valid refresh token for a new access token. The refresh token is rotated.</summary>
+    /// <summary>Exchanges the refresh cookie for a new access token. The refresh token is rotated.</summary>
     [HttpPost("refresh")]
-    public async Task<ActionResult<AuthResponse>> Refresh(RefreshRequest request)
+    public async Task<ActionResult<AuthResponse>> Refresh()
     {
-        var hash = TokenService.Hash(request.RefreshToken);
-        var session = await db.Sessions.Include(s => s.User).FirstOrDefaultAsync(s => s.RefreshTokenHash == hash);
+        var session = await FindSessionFromCookie();
         if (session is null || !session.IsActive)
+        {
+            ClearRefreshCookie();
             return Unauthorized(new { error = "Invalid refresh token." });
+        }
 
         var refresh = tokens.CreateRefreshToken();
         session.RefreshTokenHash = refresh.Hash;
         session.ExpiresAt = refresh.ExpiresAt;
         await db.SaveChangesAsync();
+        SetRefreshCookie(refresh.Token, refresh.ExpiresAt);
 
         var access = tokens.CreateAccessToken(session.User, session);
-        return new AuthResponse(access.Token, access.ExpiresAt, refresh.Token, refresh.ExpiresAt);
+        return new AuthResponse(access.Token, access.ExpiresAt);
     }
 
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout(RefreshRequest request)
+    public async Task<IActionResult> Logout()
     {
-        var hash = TokenService.Hash(request.RefreshToken);
-        var session = await db.Sessions.FirstOrDefaultAsync(s => s.RefreshTokenHash == hash);
+        var session = await FindSessionFromCookie();
         if (session is not null && session.RevokedAt is null)
         {
             session.RevokedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
         }
+        ClearRefreshCookie();
         return NoContent();
     }
 
@@ -86,8 +91,33 @@ public class AuthController(AppDbContext db, TokenService tokens) : ControllerBa
         var session = new Session { User = user, RefreshTokenHash = refresh.Hash, ExpiresAt = refresh.ExpiresAt };
         db.Sessions.Add(session);
         await db.SaveChangesAsync();
+        SetRefreshCookie(refresh.Token, refresh.ExpiresAt);
 
         var access = tokens.CreateAccessToken(user, session);
-        return new AuthResponse(access.Token, access.ExpiresAt, refresh.Token, refresh.ExpiresAt);
+        return new AuthResponse(access.Token, access.ExpiresAt);
     }
+
+    private async Task<Session?> FindSessionFromCookie()
+    {
+        if (!Request.Cookies.TryGetValue(RefreshCookie, out var token) || string.IsNullOrEmpty(token))
+            return null;
+        var hash = TokenService.Hash(token);
+        return await db.Sessions.Include(s => s.User).FirstOrDefaultAsync(s => s.RefreshTokenHash == hash);
+    }
+
+    private CookieOptions CookieSettings(DateTime? expires) => new()
+    {
+        HttpOnly = true,
+        // Production frontend lives on a different site, so the cookie must be SameSite=None (requires HTTPS).
+        Secure = !env.IsDevelopment(),
+        SameSite = env.IsDevelopment() ? SameSiteMode.Lax : SameSiteMode.None,
+        Path = "/auth",
+        Expires = expires,
+    };
+
+    private void SetRefreshCookie(string token, DateTime expiresAt) =>
+        Response.Cookies.Append(RefreshCookie, token, CookieSettings(expiresAt));
+
+    private void ClearRefreshCookie() =>
+        Response.Cookies.Delete(RefreshCookie, CookieSettings(null));
 }
