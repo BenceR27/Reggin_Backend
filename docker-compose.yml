@@ -7,6 +7,9 @@ services:
       - "8080:8080"
     env_file:
       - .env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__Host: db
     depends_on:
       db:
         condition: service_healthy
@@ -16,8 +19,8 @@ services:
     environment:
       MYSQL_DATABASE: reggin
       MYSQL_USER: reggin
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change-me}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change-me-root}
+      MYSQL_PASSWORD: ${Database__Password:?Set Database__Password in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
     ports:
       - "3310:3306"
     volumes:
