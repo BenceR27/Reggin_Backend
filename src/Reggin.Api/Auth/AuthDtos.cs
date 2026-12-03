@@ -9,7 +9,7 @@ public record RegisterRequest(
 
 public record LoginRequest([Required] string Email, [Required] string Password);
 
-public record GoogleLoginRequest([Required] string Credential);
+public record GoogleLoginRequest([Required] string AccessToken);
 
 public record AuthResponse(string AccessToken, DateTime AccessTokenExpiresAt);
 

@@ -12,7 +12,7 @@ namespace Reggin.Api.Controllers;
 
 [ApiController]
 [Route("auth")]
-public class AuthController(AppDbContext db, TokenService tokens, IWebHostEnvironment env, IOptions<GoogleOptions> google) : ControllerBase
+public class AuthController(AppDbContext db, TokenService tokens, IWebHostEnvironment env, IOptions<GoogleOptions> google, GoogleTokenVerifier googleVerifier) : ControllerBase
 {
     private const string RefreshCookie = "reggin_refresh";
 
@@ -44,24 +44,16 @@ public class AuthController(AppDbContext db, TokenService tokens, IWebHostEnviro
         return await IssueSession(user);
     }
 
-    /// <summary>Signs in (or registers) with a Google ID token obtained by Google Identity Services in the browser.</summary>
+    /// <summary>Signs in (or registers) with a Google access token obtained in the browser.</summary>
     [HttpPost("google")]
     public async Task<ActionResult<AuthResponse>> GoogleLogin(GoogleLoginRequest request)
     {
         if (string.IsNullOrEmpty(google.Value.ClientId))
             return StatusCode(StatusCodes.Status501NotImplemented, new { error = "Google sign-in is not configured." });
 
-        GoogleJsonWebSignature.Payload payload;
-        try
-        {
-            // Checks signature, expiry, issuer and that the token was issued for our client id.
-            payload = await GoogleJsonWebSignature.ValidateAsync(request.Credential,
-                new GoogleJsonWebSignature.ValidationSettings { Audience = [google.Value.ClientId] });
-        }
-        catch (InvalidJwtException)
-        {
+        var payload = await googleVerifier.VerifyAsync(request.AccessToken, HttpContext.RequestAborted);
+        if (payload is null)
             return Unauthorized(new { error = "Invalid Google token." });
-        }
 
         if (!payload.EmailVerified)
             return Unauthorized(new { error = "Your Google email address is not verified." });
