@@ -1,7 +1,9 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Google.Apis.Auth;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Reggin.Api.Auth;
 using Reggin.Api.Data;
 using Reggin.Api.Entities;
@@ -10,7 +12,7 @@ namespace Reggin.Api.Controllers;
 
 [ApiController]
 [Route("auth")]
-public class AuthController(AppDbContext db, TokenService tokens, IWebHostEnvironment env) : ControllerBase
+public class AuthController(AppDbContext db, TokenService tokens, IWebHostEnvironment env, IOptions<GoogleOptions> google) : ControllerBase
 {
     private const string RefreshCookie = "reggin_refresh";
 
@@ -36,8 +38,54 @@ public class AuthController(AppDbContext db, TokenService tokens, IWebHostEnviro
     {
         var email = request.Email.Trim().ToLowerInvariant();
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email);
-        if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+        if (user?.PasswordHash is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
             return Unauthorized(new { error = "Invalid email or password." });
+
+        return await IssueSession(user);
+    }
+
+    /// <summary>Signs in (or registers) with a Google ID token obtained by Google Identity Services in the browser.</summary>
+    [HttpPost("google")]
+    public async Task<ActionResult<AuthResponse>> GoogleLogin(GoogleLoginRequest request)
+    {
+        if (string.IsNullOrEmpty(google.Value.ClientId))
+            return StatusCode(StatusCodes.Status501NotImplemented, new { error = "Google sign-in is not configured." });
+
+        GoogleJsonWebSignature.Payload payload;
+        try
+        {
+            // Checks signature, expiry, issuer and that the token was issued for our client id.
+            payload = await GoogleJsonWebSignature.ValidateAsync(request.Credential,
+                new GoogleJsonWebSignature.ValidationSettings { Audience = [google.Value.ClientId] });
+        }
+        catch (InvalidJwtException)
+        {
+            return Unauthorized(new { error = "Invalid Google token." });
+        }
+
+        if (!payload.EmailVerified)
+            return Unauthorized(new { error = "Your Google email address is not verified." });
+
+        var email = payload.Email.Trim().ToLowerInvariant();
+        var user = await db.Users.FirstOrDefaultAsync(u => u.GoogleSubject == payload.Subject)
+            ?? await db.Users.FirstOrDefaultAsync(u => u.Email == email);
+
+        if (user is null)
+        {
+            var name = (string.IsNullOrWhiteSpace(payload.Name) ? email.Split('@')[0] : payload.Name).Trim();
+            user = new User
+            {
+                Email = email,
+                DisplayName = name.Length > 100 ? name[..100] : name,
+                GoogleSubject = payload.Subject,
+            };
+            db.Users.Add(user);
+        }
+        else if (user.GoogleSubject is null)
+        {
+            // Existing email/password account: link it. Safe because Google verified the email.
+            user.GoogleSubject = payload.Subject;
+        }
 
         return await IssueSession(user);
     }

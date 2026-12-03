@@ -9,6 +9,8 @@ public record RegisterRequest(
 
 public record LoginRequest([Required] string Email, [Required] string Password);
 
+public record GoogleLoginRequest([Required] string Credential);
+
 public record AuthResponse(string AccessToken, DateTime AccessTokenExpiresAt);
 
 public record UserResponse(Guid Id, string Email, string DisplayName);
