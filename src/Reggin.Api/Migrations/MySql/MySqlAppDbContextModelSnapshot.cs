@@ -267,6 +267,9 @@ namespace Reggin.Api.Migrations.MySql
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)");
 
+                    b.Property<long?>("GitHubId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("GoogleSubject")
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
@@ -278,6 +281,9 @@ namespace Reggin.Api.Migrations.MySql
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("GitHubId")
                         .IsUnique();
 
                     b.HasIndex("GoogleSubject")

@@ -8,6 +8,8 @@ public class User
     public string? PasswordHash { get; set; }
     /// <summary>Google account id (the "sub" claim), set for accounts linked to Google.</summary>
     public string? GoogleSubject { get; set; }
+    /// <summary>GitHub numeric user id, set for accounts linked to GitHub.</summary>
+    public long? GitHubId { get; set; }
     public string DisplayName { get; set; } = "";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

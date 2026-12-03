@@ -12,7 +12,8 @@ namespace Reggin.Api.Controllers;
 
 [ApiController]
 [Route("auth")]
-public class AuthController(AppDbContext db, TokenService tokens, IWebHostEnvironment env, IOptions<GoogleOptions> google, GoogleTokenVerifier googleVerifier) : ControllerBase
+public class AuthController(AppDbContext db, TokenService tokens, IWebHostEnvironment env, IOptions<GoogleOptions> google, GoogleTokenVerifier googleVerifier,
+    GitHubClient gitHub, IOptions<GitHubOptions> gitHubOptions) : ControllerBase
 {
     private const string RefreshCookie = "reggin_refresh";
 
@@ -58,26 +59,42 @@ public class AuthController(AppDbContext db, TokenService tokens, IWebHostEnviro
         if (!payload.EmailVerified)
             return Unauthorized(new { error = "Your Google email address is not verified." });
 
-        var email = payload.Email.Trim().ToLowerInvariant();
-        var user = await db.Users.FirstOrDefaultAsync(u => u.GoogleSubject == payload.Subject)
+        return await SignInExternal(payload.Email, payload.Name,
+            u => u.GoogleSubject == payload.Subject, u => u.GoogleSubject = payload.Subject);
+    }
+
+    /// <summary>Signs in (or registers) with the code GitHub redirected the browser back with.</summary>
+    [HttpPost("github")]
+    public async Task<ActionResult<AuthResponse>> GitHubLogin(GitHubLoginRequest request)
+    {
+        var options = gitHubOptions.Value;
+        if (string.IsNullOrEmpty(options.ClientId) || string.IsNullOrEmpty(options.ClientSecret))
+            return StatusCode(StatusCodes.Status501NotImplemented, new { error = "GitHub sign-in is not configured." });
+
+        var profile = await gitHub.GetProfileAsync(request.Code, request.RedirectUri, HttpContext.RequestAborted);
+        if (profile is null)
+            return Unauthorized(new { error = "GitHub sign-in failed. Make sure your GitHub account has a verified email." });
+
+        return await SignInExternal(profile.Email, string.IsNullOrWhiteSpace(profile.Name) ? profile.Login : profile.Name,
+            u => u.GitHubId == profile.Id, u => u.GitHubId = profile.Id);
+    }
+
+    /// <summary>Finds the user by provider id, else by (provider-verified) email, else creates one.</summary>
+    private async Task<ActionResult<AuthResponse>> SignInExternal(
+        string rawEmail, string? rawName, System.Linq.Expressions.Expression<Func<User, bool>> byProviderId, Action<User> link)
+    {
+        var email = rawEmail.Trim().ToLowerInvariant();
+        var user = await db.Users.FirstOrDefaultAsync(byProviderId)
             ?? await db.Users.FirstOrDefaultAsync(u => u.Email == email);
 
         if (user is null)
         {
-            var name = (string.IsNullOrWhiteSpace(payload.Name) ? email.Split('@')[0] : payload.Name).Trim();
-            user = new User
-            {
-                Email = email,
-                DisplayName = name.Length > 100 ? name[..100] : name,
-                GoogleSubject = payload.Subject,
-            };
+            var name = (string.IsNullOrWhiteSpace(rawName) ? email.Split('@')[0] : rawName).Trim();
+            user = new User { Email = email, DisplayName = name.Length > 100 ? name[..100] : name };
             db.Users.Add(user);
         }
-        else if (user.GoogleSubject is null)
-        {
-            // Existing email/password account: link it. Safe because Google verified the email.
-            user.GoogleSubject = payload.Subject;
-        }
+        // Existing accounts with the same verified email are linked to the provider.
+        link(user);
 
         return await IssueSession(user);
     }

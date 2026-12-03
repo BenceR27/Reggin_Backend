@@ -19,6 +19,7 @@ public abstract class AppDbContext(DbContextOptions options) : DbContext(options
             e.Property(u => u.PasswordHash).HasMaxLength(100);
             e.HasIndex(u => u.GoogleSubject).IsUnique();
             e.Property(u => u.GoogleSubject).HasMaxLength(64);
+            e.HasIndex(u => u.GitHubId).IsUnique();
             e.Property(u => u.DisplayName).HasMaxLength(100).IsRequired();
         });
 

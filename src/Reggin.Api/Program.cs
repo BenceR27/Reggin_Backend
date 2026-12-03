@@ -35,6 +35,8 @@ builder.Services.AddAuthorization();
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddHttpClient<GoogleTokenVerifier>();
+builder.Services.AddHttpClient<GitHubClient>();
+builder.Services.Configure<GitHubOptions>(builder.Configuration.GetSection("GitHub"));
 builder.Services.Configure<GoogleOptions>(builder.Configuration.GetSection("Google"));
 
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy

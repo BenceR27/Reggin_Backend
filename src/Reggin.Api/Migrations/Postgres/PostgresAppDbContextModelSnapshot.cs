@@ -272,6 +272,9 @@ namespace Reggin.Api.Migrations.Postgres
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<long?>("GitHubId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("GoogleSubject")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
@@ -283,6 +286,9 @@ namespace Reggin.Api.Migrations.Postgres
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("GitHubId")
                         .IsUnique();
 
                     b.HasIndex("GoogleSubject")

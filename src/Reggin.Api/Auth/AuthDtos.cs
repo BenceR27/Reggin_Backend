@@ -11,6 +11,8 @@ public record LoginRequest([Required] string Email, [Required] string Password);
 
 public record GoogleLoginRequest([Required] string AccessToken);
 
+public record GitHubLoginRequest([Required] string Code, [Required] string RedirectUri);
+
 public record AuthResponse(string AccessToken, DateTime AccessTokenExpiresAt);
 
 public record UserResponse(Guid Id, string Email, string DisplayName);
