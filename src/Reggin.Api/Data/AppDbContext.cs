@@ -9,6 +9,8 @@ public abstract class AppDbContext(DbContextOptions options) : DbContext(options
     public DbSet<User> Users => Set<User>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<Car> Cars => Set<Car>();
+    public DbSet<Inquiry> Inquiries => Set<Inquiry>();
+    public DbSet<Listing> Listings => Set<Listing>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -32,6 +34,34 @@ public abstract class AppDbContext(DbContextOptions options) : DbContext(options
             e.Property(c => c.Model).HasMaxLength(150).IsRequired();
             e.Property(c => c.Fuel).HasMaxLength(30).IsRequired();
             e.HasData(CarSeed.Cars);
+        });
+
+        modelBuilder.Entity<Inquiry>(e =>
+        {
+            e.Property(i => i.Kind).HasMaxLength(20).IsRequired();
+            e.Property(i => i.Name).HasMaxLength(150).IsRequired();
+            e.Property(i => i.Phone).HasMaxLength(50).IsRequired();
+            e.Property(i => i.Email).HasMaxLength(255).IsRequired();
+            e.Property(i => i.Subject).HasMaxLength(200);
+            e.Property(i => i.Option).HasMaxLength(100);
+            e.Property(i => i.Note).HasMaxLength(2000);
+        });
+
+        modelBuilder.Entity<Listing>(e =>
+        {
+            e.Property(l => l.Brand).HasMaxLength(100).IsRequired();
+            e.Property(l => l.Model).HasMaxLength(150).IsRequired();
+            e.Property(l => l.Fuel).HasMaxLength(30).IsRequired();
+            e.Property(l => l.Transmission).HasMaxLength(30).IsRequired();
+            e.Property(l => l.Condition).HasMaxLength(50).IsRequired();
+            e.Property(l => l.Color).HasMaxLength(50);
+            e.Property(l => l.Vin).HasMaxLength(17);
+            e.Property(l => l.Equipment).HasMaxLength(1000);
+            e.Property(l => l.Notes).HasMaxLength(2000);
+            e.Property(l => l.City).HasMaxLength(100).IsRequired();
+            e.Property(l => l.FullName).HasMaxLength(150).IsRequired();
+            e.Property(l => l.Phone).HasMaxLength(50).IsRequired();
+            e.Property(l => l.Email).HasMaxLength(255).IsRequired();
         });
 
         modelBuilder.Entity<Session>(e =>
