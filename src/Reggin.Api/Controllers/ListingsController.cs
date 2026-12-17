@@ -17,7 +17,7 @@ public record ListingRequest(
     [MaxLength(17)] string? Vin,
     [MaxLength(1000)] string? Equipment,
     [MaxLength(2000)] string? Notes,
-    [Range(0, int.MaxValue)] int? ExpectedPriceHuf,
+    [Range(1, int.MaxValue)] int ExpectedPriceHuf,
     [Required, MaxLength(100)] string City,
     [Required, MaxLength(150)] string FullName,
     [Required, MaxLength(50)] string Phone,
@@ -36,6 +36,13 @@ public class ListingsController(AppDbContext db) : ControllerBase
             Transmission = r.Transmission, Condition = r.Condition, Color = r.Color, Vin = r.Vin,
             Equipment = r.Equipment, Notes = r.Notes, ExpectedPriceHuf = r.ExpectedPriceHuf,
             City = r.City, FullName = r.FullName, Phone = r.Phone, Email = r.Email,
+        });
+        // Placeholder photo: the sell form has no image upload yet.
+        db.Cars.Add(new Car
+        {
+            ImageUrl = "https://images.unsplash.com/photo-1760713164476-7eb5063b3d07?w=600&h=400&fit=crop&auto=format",
+            BadgeText = "Új hirdetés", BadgeColor = "navy",
+            Brand = r.Brand, Model = r.Model, Year = r.Year, Km = r.Km, Fuel = r.Fuel, PriceHuf = r.ExpectedPriceHuf,
         });
         await db.SaveChangesAsync();
         return NoContent();
